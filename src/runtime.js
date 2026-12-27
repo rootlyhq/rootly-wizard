@@ -1,4 +1,4 @@
-import { getStoredToken } from './auth.js';
+import { getStoredToken, isReadOnlyLogin } from './auth.js';
 import { RootlyApiClient } from './rootly-api.js';
 import { detectOnboardingState } from './detect-state.js';
 
@@ -12,7 +12,7 @@ export async function loadApiClient() {
     throw new Error('Rootly auth is required first.');
   }
 
-  return new RootlyApiClient(token);
+  return new RootlyApiClient(token, undefined, { readOnly: await isReadOnlyLogin() });
 }
 
 export async function loadOnboardingState() {

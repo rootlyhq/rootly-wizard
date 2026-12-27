@@ -1,3 +1,4 @@
+import { ReadOnlyLoginError } from '../rootly-api.js';
 import {
   getEscalationPoliciesAction,
   getEnvironmentsAction,
@@ -329,6 +330,19 @@ export function validateInput(schema, payload) {
 }
 
 export function toStructuredError(actionName, error) {
+  if (error instanceof ReadOnlyLoginError) {
+    return {
+      ok: false,
+      code: 'FORBIDDEN',
+      summary: `Action ${actionName} failed.`,
+      error: error.message,
+      field: null,
+      status: error.status,
+      retryable: false,
+      data: null
+    };
+  }
+
   const raw = (error?.message || 'Action failed.').replace(/^Rootly API request failed for [^:]+:\s*/, '');
 
   let status = null;

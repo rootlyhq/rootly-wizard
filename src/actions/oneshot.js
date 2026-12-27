@@ -1,5 +1,6 @@
 import { loadApiClient, extractUserId, isServiceAccount } from '../runtime.js';
 import { getAuthSummary } from '../auth.js';
+import { READ_ONLY_LOGIN_MESSAGE, ReadOnlyLoginError } from '../rootly-api.js';
 import {
   addTeamMembersByIdsAction,
   createAlertSourceAction,
@@ -18,8 +19,20 @@ function stepError(error) {
 // the summary can explain the sign-in lacks the capability, rather than
 // surfacing a generic failure.
 function isPermissionFailure(error) {
+  if (error instanceof ReadOnlyLoginError) return true;
   const message = error?.message || '';
   return /\b40[134]\b/.test(message) || /Not found or unauthorized/i.test(message);
+}
+
+function blockedNote(blocked, authSummary) {
+  const steps = blocked.join(', ');
+  if (authSummary?.readOnly) {
+    return `Could not complete: ${steps}. ${READ_ONLY_LOGIN_MESSAGE}`;
+  }
+  if (authSummary?.mode === 'oauth') {
+    return `This browser sign-in can't write ${steps} yet. Sign in with an API token to complete those, or have Rootly grant the OAuth app workspace write scopes.`;
+  }
+  return `Could not complete: ${steps}.`;
 }
 
 // Take a brand-new account from nothing to a visible alert + incident in one
@@ -38,7 +51,6 @@ export async function runOneShotSetupAction({
   const api = await loadApiClient();
   const authSummary = await getAuthSummary();
   const authMode = authSummary?.mode || 'stored-token';
-  const isOAuth = authMode === 'oauth';
 
   const steps = [];
   const blocked = [];
@@ -239,11 +251,7 @@ export async function runOneShotSetupAction({
   }
 
   const ok = Boolean(data.alert || data.incident);
-  const note = blocked.length
-    ? (isOAuth
-        ? `This browser sign-in can't write ${blocked.join(', ')} yet. Sign in with an API token to complete those, or have Rootly grant the OAuth app workspace write scopes.`
-        : `Could not complete: ${blocked.join(', ')}.`)
-    : null;
+  const note = blocked.length ? blockedNote(blocked, authSummary) : null;
 
   return {
     ok,
