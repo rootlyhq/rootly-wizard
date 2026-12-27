@@ -130,6 +130,21 @@ function expiresSoon(expiresAt) {
   return expiry - Date.now() <= REFRESH_SKEW_MS;
 }
 
+function parseScopes(scope) {
+  return typeof scope === 'string' ? scope.split(/\s+/).filter(Boolean) : [];
+}
+
+function responseScopes(payload, fallback) {
+  const scopes = parseScopes(payload?.scope);
+  return scopes.length ? scopes : fallback;
+}
+
+function isReadOnlySession(session) {
+  const scopes = Array.isArray(session?.scopes) ? session.scopes : [];
+  return scopes.length > 0
+    && !scopes.some((scope) => scope === 'all' || scope.endsWith('.all') || scope.endsWith(':write'));
+}
+
 async function getStoredValue(accountName) {
   try {
     return await keytar.getPassword(SERVICE_NAME, accountName);
@@ -210,11 +225,7 @@ async function registerOAuthClient(baseUrl = DEFAULT_API_BASE_URL) {
     throw new Error('OAuth registration response did not include client_id');
   }
 
-  const scopes = typeof payload?.scope === 'string' && payload.scope.trim()
-    ? payload.scope.trim().split(/\s+/)
-    : DEFAULT_SCOPES;
-
-  return { clientId, scopes };
+  return { clientId, scopes: responseScopes(payload, DEFAULT_SCOPES) };
 }
 
 async function resolveOAuthRegistration(baseUrl = DEFAULT_API_BASE_URL) {
@@ -284,6 +295,7 @@ async function refreshOAuthAccessToken(session) {
 
   const refreshed = {
     ...session,
+    scopes: responseScopes(payload, session.scopes),
     accessToken: payload.access_token,
     refreshToken: payload.refresh_token || session.refreshToken,
     tokenType: payload.token_type || session.tokenType || 'Bearer',
@@ -299,7 +311,7 @@ function sessionToStoredShape(baseUrl, registration, tokenPayload) {
     kind: 'oauth',
     baseUrl,
     clientId: registration.clientId,
-    scopes: registration.scopes,
+    scopes: responseScopes(tokenPayload, registration.scopes),
     accessToken: tokenPayload.access_token,
     refreshToken: tokenPayload.refresh_token,
     tokenType: tokenPayload.token_type || 'Bearer',
@@ -358,13 +370,19 @@ export async function getAuthSummary() {
 
   const oauthSession = await loadOAuthSession();
   if (oauthSession?.accessToken) {
+    const readOnly = isReadOnlySession(oauthSession);
     return {
       mode: 'oauth',
-      label: 'Stored Rootly browser session found'
+      label: `Stored Rootly browser session found${readOnly ? ' (read-only)' : ''}`,
+      readOnly
     };
   }
 
   return null;
+}
+
+export async function isReadOnlyLogin() {
+  return (await getAuthSummary())?.readOnly === true;
 }
 
 export async function storeToken(token) {
@@ -553,6 +571,7 @@ export async function startOAuthLogin(baseUrl = DEFAULT_API_BASE_URL) {
   return {
     stored,
     userPayload,
-    accessToken: session.accessToken
+    accessToken: session.accessToken,
+    readOnly: isReadOnlySession(session)
   };
 }

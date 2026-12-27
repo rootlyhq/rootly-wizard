@@ -2,15 +2,28 @@ import { trackingHeaders } from './user-agent.js';
 
 const DEFAULT_REQUEST_TIMEOUT_MS = 30_000;
 
+export const READ_ONLY_LOGIN_MESSAGE =
+  'This sign-in is read-only. To make changes, exit the wizard and delete the saved sign-in, then sign in again and select write permissions on the authorization page.';
+
+export class ReadOnlyLoginError extends Error {
+  constructor(status) {
+    super(READ_ONLY_LOGIN_MESSAGE);
+    this.name = 'ReadOnlyLoginError';
+    this.status = status;
+  }
+}
+
 export class RootlyApiClient {
-  constructor(token, baseUrl = 'https://api.rootly.com') {
+  constructor(token, baseUrl = 'https://api.rootly.com', { readOnly = false } = {}) {
     this.token = token;
     this.baseUrl = baseUrl;
+    this.readOnly = readOnly;
   }
 
   async request(path, options = {}) {
+    const method = options.method || 'GET';
     const response = await fetch(new URL(path, this.baseUrl), {
-      method: options.method || 'GET',
+      method,
       headers: {
         ...trackingHeaders,
         Authorization: `Bearer ${this.token}`,
@@ -23,6 +36,11 @@ export class RootlyApiClient {
     });
 
     if (!response.ok) {
+      // The API answers 404, not 403, when an OAuth token lacks a write scope.
+      if (this.readOnly && method !== 'GET' && [403, 404].includes(response.status)) {
+        throw new ReadOnlyLoginError(response.status);
+      }
+
       const text = await response.text().catch(() => '');
       throw new Error(`Rootly API request failed for ${path}: ${response.status}${text ? ` - ${text}` : ''}`);
     }

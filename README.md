@@ -36,7 +36,7 @@ Your sign-in is remembered, so the next run takes you straight to the menu.
 
 From the sign-in screen you can:
 
-- **Browser sign-in** — authorize in your browser (OAuth).
+- **Browser sign-in** — authorize in your browser (OAuth). Setup makes changes, so select write permissions on the authorization page if they aren't already selected.
 - **API token** — paste a Rootly API token. **Recommended for the full experience** (see [Known limitations](#known-limitations)).
 - **Create a Rootly account** — opens signup in your browser. Account creation is web-only (it's protected by a CAPTCHA), so the wizard hands off to the website, then you return and sign in.
 
@@ -116,7 +116,7 @@ The wizard is under active development. A few things to know:
 ## Troubleshooting
 
 - **"Sign in to Rootly" keeps appearing** — your token may be missing or invalid. Generate a fresh key (Organization Settings → API Keys) and re-enter it, or sign in with your browser.
-- **Setup steps are skipped or blocked** — the sign-in needs write access. Use a Global API token with the relevant permissions, or see [Known limitations](#known-limitations).
+- **Setup steps are skipped or blocked** — the sign-in needs write access. For browser sign-in, exit the wizard and delete the saved sign-in, then sign in again and select write permissions on the authorization page. Otherwise, use a Global API token with the relevant permissions, or see [Known limitations](#known-limitations).
 - **Nothing happens / wrong screen** — make sure you're on Node.js 22+ and running in an interactive terminal.
 
 ## Development

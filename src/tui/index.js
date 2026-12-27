@@ -425,6 +425,20 @@ function InkWizardApp({ onExit }) {
           if (result.ok) {
             setAuthContext(null);
             clearWorkspaceCache();
+            if (result.data.readOnly) {
+              setResultScreen({
+                title: 'Signed in with read-only access',
+                lines: [
+                  'The wizard can show your workspace, but it can’t create or change anything.',
+                  '',
+                  'To run setup, sign in again and select write permissions on the authorization page.'
+                ],
+                actions: [{ label: 'Sign in again', onSelect: () => setScreen('auth-method') }],
+                next: 'menu'
+              });
+              setScreen('result');
+              return;
+            }
             setScreen('menu');
             return;
           }
